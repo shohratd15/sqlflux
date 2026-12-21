@@ -105,18 +105,18 @@ flowchart LR
 
 ## Phase 5 — Examples & Docker Integration Tests (Mode B — Step 5)
 
-- [ ] `examples/go.mod`: isolated module for `pgx`, `go-sql-driver/mysql`, `sqlx`, `gorm`.
-- [ ] `examples/startup_to_scale/main.go`: single-node -> Master+Replicas -> multi-shard walkthrough.
-- [ ] `examples/gorm_sqlx/main.go`: `GORM` and `sqlx` integration with `WithMaster` and `WithShard`.
-- [ ] `integration/go.mod`: isolated module for integration testing.
-- [ ] `integration/docker-compose.yml`: 1 PostgreSQL Master + 2 Streaming Replicas.
-- [ ] `integration/failover_integration_test.go` (`//go:build integration`): live primary failover, replica promotion, and lag eviction verification.
+- [x] `examples/go.mod`: isolated module for `pgx`, `go-sql-driver/mysql`, `sqlx`, `gorm`.
+- [x] `examples/startup_to_scale/main.go`: single-node -> Master+Replicas -> multi-shard walkthrough.
+- [x] `examples/gorm_sqlx/main.go`: `GORM` and `sqlx` integration with `WithMaster` and `WithShard`.
+- [x] `integration/go.mod`: isolated module for integration testing.
+- [x] `integration/docker-compose.yml`: 1 PostgreSQL Master + 2 Streaming Replicas.
+- [x] `integration/failover_integration_test.go` (`//go:build integration`): live primary failover, replica promotion, and lag eviction verification.
 
 ---
 
 ## Release Readiness Checklist
-- [ ] `go list -m all` in repo root shows **only** `github.com/shohratd15/sqlflux`.
-- [ ] `go test -race -count=1 ./...` passes cleanly across all packages.
-- [ ] `go test -bench=. -benchmem ./...` confirms zero-allocation hot path for SQL classification and node selection.
-- [ ] `golangci-lint run` passes with zero warnings.
-- [ ] `go vet ./...` passes cleanly.
+- [x] `go list -m all` in repo root shows **only** `github.com/shohratd15/sqlflux`.
+- [x] `go test -race -count=1 ./...` passes cleanly across all packages.
+- [x] `go test -bench=. -benchmem ./...` confirms zero-allocation hot path for SQL classification and node selection.
+- [x] `golangci-lint run` passes with zero warnings.
+- [x] `go vet ./...` passes cleanly.

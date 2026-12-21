@@ -44,12 +44,17 @@ func TestHealthChecker(t *testing.T) {
 				s := &Node{Label: "s", InitialRole: RoleSlave, DB: &sql.DB{}}
 				c := NewCluster(ClusterOptions{Nodes: []*Node{m, s}})
 
+				started := make(chan struct{})
+				release := make(chan struct{})
+				var startOnce sync.Once
+
 				hc := NewHealthChecker(HealthCheckerConfig{
 					BaseCtx: context.Background(),
 					Detector: funcDetector{
 						roleFn: func(ctx context.Context, db *sql.DB) (Role, error) {
+							startOnce.Do(func() { close(started) })
 							select {
-							case <-time.After(40 * time.Millisecond):
+							case <-release:
 								if db == m.DB {
 									return RoleMaster, nil
 								}
@@ -62,26 +67,32 @@ func TestHealthChecker(t *testing.T) {
 					Timeout: time.Second,
 				})
 
-				shortCtx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+				shortCtx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 				defer cancel()
 
-				var wg sync.WaitGroup
-				var errA, errB error
-				wg.Add(2)
+				errACh := make(chan error, 1)
 				go func() {
-					defer wg.Done()
-					errA = hc.ProbeCluster(shortCtx, c)
+					errACh <- hc.ProbeCluster(shortCtx, c)
 				}()
-				time.Sleep(2 * time.Millisecond)
-				go func() {
-					defer wg.Done()
-					errB = hc.ProbeCluster(context.Background(), c)
-				}()
-				wg.Wait()
 
+				// Wait until caller A's singleflight probe is actively in-flight.
+				<-started
+
+				errBCh := make(chan error, 1)
+				go func() {
+					errBCh <- hc.ProbeCluster(context.Background(), c)
+				}()
+
+				// Caller A must time out while the shared probe is still blocked on release.
+				errA := <-errACh
 				if !errors.Is(errA, context.DeadlineExceeded) {
+					close(release)
 					t.Fatalf("short-deadline caller errA = %v, want DeadlineExceeded", errA)
 				}
+
+				// Now unblock the shared probe; caller B must succeed without being poisoned.
+				close(release)
+				errB := <-errBCh
 				if errB != nil {
 					t.Fatalf("healthy caller errB = %v, want nil (must not be poisoned by caller A)", errB)
 				}

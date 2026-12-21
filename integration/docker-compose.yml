@@ -1,0 +1,78 @@
+x-pg-replica: &pg-replica
+  image: postgres:16-alpine
+  depends_on:
+    pg-master:
+      condition: service_healthy
+  environment:
+    PGPASSWORD: repl_password
+  entrypoint:
+    - /bin/sh
+    - -ec
+    - |
+      if [ ! -s /var/lib/postgresql/data/PG_VERSION ]; then
+        rm -rf /var/lib/postgresql/data/*
+        until pg_basebackup -h pg-master -p 5432 -U replicator -D /var/lib/postgresql/data -Fp -Xs -P -R; do
+          echo "waiting for pg-master basebackup..."
+          sleep 1
+        done
+        chmod 0700 /var/lib/postgresql/data
+      fi
+      exec docker-entrypoint.sh postgres -c hot_standby=on -c hot_standby_feedback=on
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+    interval: 2s
+    timeout: 2s
+    retries: 20
+
+services:
+  pg-master:
+    image: postgres:16-alpine
+    container_name: sqlflux-pg-master
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: app
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - max_wal_senders=10
+      - -c
+      - max_replication_slots=10
+      - -c
+      - hot_standby=on
+      - -c
+      - wal_keep_size=64MB
+    ports:
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - pg-master-data:/var/lib/postgresql/data
+      - ./init-primary.sh:/docker-entrypoint-initdb.d/01-init-primary.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  pg-replica-1:
+    <<: *pg-replica
+    container_name: sqlflux-pg-replica-1
+    ports:
+      - "127.0.0.1:15433:5432"
+    volumes:
+      - pg-replica-1-data:/var/lib/postgresql/data
+
+  pg-replica-2:
+    <<: *pg-replica
+    container_name: sqlflux-pg-replica-2
+    ports:
+      - "127.0.0.1:15434:5432"
+    volumes:
+      - pg-replica-2-data:/var/lib/postgresql/data
+
+volumes:
+  pg-master-data:
+  pg-replica-1-data:
+  pg-replica-2-data:

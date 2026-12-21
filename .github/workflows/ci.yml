@@ -38,6 +38,31 @@ jobs:
       - name: Hot-path benchmarks
         run: go test -run=^$ -bench=. -benchmem ./...
 
+  submodules:
+    name: Submodules (examples & integration)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.ref_name }}
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+
+      - name: Vet and build examples
+        working-directory: examples
+        run: |
+          go vet ./...
+          go build ./...
+
+      - name: Vet and compile integration tests
+        working-directory: integration
+        run: |
+          go vet -tags=integration ./...
+          go test -tags=integration -c -o /dev/null .
+
   lint:
     name: Lint
     runs-on: ubuntu-latest
